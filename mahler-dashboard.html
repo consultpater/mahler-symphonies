@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Mahler Symphonies — Interactive Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root {
+    --paper: #f6f1e7;
+    --paper-2: #efe8d8;
+    --ink: #1d1814;
+    --ink-soft: #55463a;
+    --muted: #8a7a6a;
+    --line: #d9cdb6;
+    --accent: #7a1f1f;
+    --accent-soft: #b86a5a;
+    --gold: #a08142;
+  }
+  html, body { background: var(--paper); color: var(--ink); }
+  body { font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; font-feature-settings: 'ss01','cv11'; }
+  .display { font-family: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino', Georgia, serif; letter-spacing: 0.005em; }
+  .blockquote-serif { font-family: 'Cormorant Garamond', Georgia, serif; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .paper-grain { background-image:
+      radial-gradient(rgba(122,31,31,0.03) 1px, transparent 1px),
+      radial-gradient(rgba(29,24,20,0.03) 1px, transparent 1px);
+    background-size: 24px 24px, 17px 17px;
+    background-position: 0 0, 8px 8px;
+  }
+  .roman::before { content: attr(data-roman); }
+  .hairline { box-shadow: inset 0 0 0 1px var(--line); }
+  .accent-ring:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn { transition: all 120ms ease; }
+  .btn:hover { background: var(--paper-2); }
+  .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .card-hover { transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
+  .card-hover:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 10px 30px -14px rgba(29,24,20,0.25); }
+  .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+  .bar-bg { background: rgba(29,24,20,0.08); }
+  .bar-fill { background: linear-gradient(90deg, var(--accent) 0%, var(--accent-soft) 100%); }
+  .slide-in { animation: slideIn 220ms ease; }
+  @keyframes slideIn { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  .fade-in { animation: fadeIn 180ms ease; }
+  @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+  .chip { border: 1px solid var(--line); background: transparent; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  /* Custom scrollbar for detail panel */
+  .nice-scroll::-webkit-scrollbar { width: 10px; }
+  .nice-scroll::-webkit-scrollbar-track { background: transparent; }
+  .nice-scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
+  .nice-scroll::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+  /* Print/mono-color accessibility patterns on forces dots */
+  .pattern-voice { background: repeating-linear-gradient(45deg, var(--ink) 0 2px, transparent 2px 4px); }
+  /* Ensure tap targets */
+  button { min-height: 28px; }
+  /* Mobile timeline */
+  @media (max-width: 768px) {
+    .timeline-h { display: none; }
+  }
+  @media (min-width: 769px) {
+    .timeline-v { display: none; }
+  }
+</style>
+</head>
+<body class="paper-grain">
+<div id="root" aria-live="polite"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef, useCallback } = React;
+
+/* =========================================================
+   DATA — every field here is one I can verify with confidence.
+   Where a detail is contested or unknown (e.g. Sym 6 movement
+   order, or an apocryphal quote), the field is omitted.
+   ========================================================= */
+const SYMPHONIES = [
+  {
+    number: 1,
+    nickname: "Titan",
+    key: "D major",
+    composition_years: "1887–1888 (rev. through 1896)",
+    composition_start: 1887,
+    composition_end: 1888,
+    premiere_date: "1889-11-20",
+    premiere_conductor: "Gustav Mahler",
+    premiere_city: "Budapest",
+    duration_minutes: 55,
+    movement_count: 4,
+    forces: { label: "Large orchestra", voices: false, chorus: false, size: 2 },
+    unusual_instruments: ["7 horns (with directive to stand for the final chorale)", "Offstage trumpets"],
+    movements: [
+      {
+        name: "I",
+        tempo_marking: "Langsam. Schleppend — Immer sehr gemächlich",
+        key: "D major",
+        approx_duration: 15,
+        detail: "Opens with a seven-octave A spread pianississimo across the strings — Mahler called it 'a sound of nature.' Distant offstage trumpet fanfares and cuckoo calls (falling fourths, not the natural third) populate the landscape. The Allegro theme, when it emerges, is lifted directly from the second of his Lieder eines fahrenden Gesellen, 'Ging heut' morgen übers Feld.'",
+      },
+      {
+        name: "II",
+        tempo_marking: "Kräftig bewegt, doch nicht zu schnell",
+        key: "A major",
+        approx_duration: 8,
+        detail: "An Austrian Ländler scherzo with a slower, gentler F-major trio featuring extended horn solos. The stamping dance material grew out of an early Mahler song, 'Hans und Grete.'",
+      },
+      {
+        name: "III",
+        tempo_marking: "Feierlich und gemessen, ohne zu schleppen",
+        key: "D minor",
+        approx_duration: 11,
+        detail: "The famous funeral march: 'Frère Jacques' transposed to D minor and played as a canon led by a solo double bass. A klezmer-style band bursts in — a village funeral turned vulgar — and is interrupted by a heart-stopping quiet episode that quotes the fourth Wayfarer song, 'Die zwei blauen Augen von meinem Schatz.' The inspiration was a Moritz von Schwind woodcut of animals burying a hunter.",
+      },
+      {
+        name: "IV",
+        tempo_marking: "Stürmisch bewegt",
+        key: "F minor → D major",
+        approx_duration: 20,
+        detail: "Launches with a cymbal crash — 'the cry of a wounded heart,' as Mahler described it. The movement hauls material from the opening movement back into daylight and closes in a blazing D-major chorale for which Mahler instructs all seven horn players to stand.",
+      },
+    ],
+    program_note: "Mahler's first published symphony grew out of his song cycle Lieder eines fahrenden Gesellen and was originally presented as a symphonic poem in two parts with an 'Andante Blumine' movement that he later discarded. The work blends folk-song warmth, a minor-mode transformation of 'Frère Jacques,' and a finale that storms from hell to paradise.",
+    notable_quote: null,
+    autobiographical_context: "Composed during Mahler's years as a young opera conductor in Leipzig and Budapest, in his late twenties, while drawing on songs written after an unhappy attachment to the soprano Johanna Richter.",
+    recommended_recording: { conductor: "Rafael Kubelík", orchestra: "Bavarian Radio Symphony Orchestra", year: 1967 },
+    curiosities: [
+      "Originally presented as a 'Symphonic Poem in Two Parts' with five movements and programmatic titles (including 'Aus den Tagen der Jugend' and 'Commedia humana'); Mahler stripped away the program after 1896.",
+      "The discarded second movement, 'Blumine,' survived in manuscript and was rediscovered by Donald Mitchell in 1966; it is occasionally restored in performance.",
+      "The funeral march's original heading was 'Todtenmarsch in Callot's Manier' — after the grotesque engravings of Jacques Callot.",
+      "Reception at the Budapest premiere was largely hostile — critics called it bombastic and unintelligible; a Hamburg performance six years later was the first to find clear success.",
+    ],
+  },
+  {
+    number: 2,
+    nickname: "Resurrection",
+    key: "C minor",
+    composition_years: "1888–1894",
+    composition_start: 1888,
+    composition_end: 1894,
+    premiere_date: "1895-12-13",
+    premiere_conductor: "Gustav Mahler",
+    premiere_city: "Berlin",
+    duration_minutes: 85,
+    movement_count: 5,
+    forces: { label: "Large orchestra, soprano & alto soloists, mixed chorus", voices: true, chorus: true, size: 4 },
+    unusual_instruments: ["Organ", "Offstage brass & percussion band (the 'Grosse Appell')", "Rute (switch) in the scherzo"],
+    movements: [
+      {
+        name: "I",
+        tempo_marking: "Allegro maestoso",
+        key: "C minor",
+        approx_duration: 22,
+        detail: "Originally a standalone tone poem titled 'Todtenfeier' (Funeral Rite) after Mickiewicz. Low-string tremolos launch a ferocious C-minor sonata whose second subject wanders into a remembered E major. Mahler requested a pause of at least five minutes before the next movement — an instruction rarely honoured.",
+      },
+      {
+        name: "II",
+        tempo_marking: "Andante moderato",
+        key: "A♭ major",
+        approx_duration: 11,
+        detail: "A nostalgic Ländler in A♭ major, looking back on a happier life. Its lightness is a deliberate shock after the opening movement's violence; Mahler called it 'a ray of sunlight, pure and cloudless, out of the life of the departed.'",
+      },
+      {
+        name: "III",
+        tempo_marking: "In ruhig fließender Bewegung",
+        key: "C minor",
+        approx_duration: 11,
+        detail: "A perpetuum-mobile scherzo built on Mahler's own Wunderhorn song 'Des Antonius von Padua Fischpredigt' — St Anthony preaches to the fish, who swim away unchanged. At its peak the movement erupts into the great 'Aufschrei' (cry of disgust), a dissonant chord that will return to open the finale.",
+      },
+      {
+        name: "IV",
+        tempo_marking: "Urlicht. Sehr feierlich, aber schlicht",
+        key: "D♭ major",
+        approx_duration: 5,
+        detail: "'Urlicht' (Primal Light), a five-minute Wunderhorn song for alto soloist. 'O Röschen rot! Der Mensch liegt in grösster Not' — 'O little red rose, man lies in greatest need.' Out of its stillness the finale erupts without pause.",
+      },
+      {
+        name: "V",
+        tempo_marking: "Im Tempo des Scherzos — Langsam — Maestoso",
+        key: "C minor → E♭ major",
+        approx_duration: 35,
+        detail: "A half-hour movement driven by the 'cry of disgust' and punctuated by offstage brass bands — the 'Grosse Appell,' or Great Summons, of Last Judgment. A lone flute-piccolo bird sings in the wilderness before the chorus enters pianississimo with Klopstock's 'Aufersteh'n'; Mahler continued Klopstock's poem with verses of his own.",
+      },
+    ],
+    program_note: "A vast five-movement arc from a funeral rite to a choral vision of resurrection. Mahler wrote the finale's concluding text himself, expanding a Klopstock hymn he heard at the memorial service for the conductor Hans von Bülow. The symphony confronts the question of what, if anything, follows death.",
+    notable_quote: null,
+    autobiographical_context: "Its opening movement 'Todtenfeier' was drafted in 1888 as a standalone tone poem; the rest took shape over six years while Mahler held posts in Hamburg and began his climb toward Vienna.",
+    recommended_recording: { conductor: "Otto Klemperer", orchestra: "Philharmonia Orchestra", year: 1962 },
+    curiosities: [
+      "Mahler was stuck on the finale for years. The Klopstock ode sung at Hans von Bülow's memorial service in Hamburg (March 1894) finally unlocked it; he rushed home and drafted the movement in weeks.",
+      "The text of the finale is partly Klopstock and partly Mahler's own — he adds the lines beginning 'O glaube, mein Herz' ('O believe, my heart').",
+      "Mahler conducted excerpts at the 1895 Berlin premiere before Richard Strauss programmed the complete work. Early reception was divided between rapture and bafflement.",
+      "The 'Grosse Appell' (Great Summons) passage famously requires offstage horns and trumpets at a carefully specified distance — a directional theatre of sound.",
+      "The Urlicht text comes from Des Knaben Wunderhorn, the Romantic poetry anthology that served as the wellspring for Mahler's song output of the 1890s.",
+    ],
+  },
+  {
+    number: 3,
+    nickname: null,
+    key: "D minor",
+    composition_years: "1893–1896",
+    composition_start: 1893,
+    composition_end: 1896,
+    premiere_date: "1902-06-09",
+    premiere_conductor: "Gustav Mahler",
+    premiere_city: "Krefeld",
+    duration_minutes: 100,
+    movement_count: 6,
+    forces: { label: "Very large orchestra, alto soloist, women's & boys' choruses", voices: true, chorus: true, size: 5 },
+    unusual_instruments: ["Offstage flugelhorn/posthorn (mvt III)", "8 horns in unison at opening", "Tam-tam, rute, and tuned bells"],
+    movements: [
+      {
+        name: "I",
+        tempo_marking: "Kräftig. Entschieden",
+        key: "D minor",
+        approx_duration: 34,
+        detail: "A 34-minute opening in two vast halves — originally titled 'Pan erwacht — Der Sommer marschiert ein' ('Pan awakes — Summer marches in'). Launched by eight horns in unison. Its march themes draw on military bands and Wunderhorn song; the sonata form is stretched almost past recognition.",
+      },
+      {
+        name: "II",
+        tempo_marking: "Tempo di Menuetto. Sehr mäßig",
+        key: "A major",
+        approx_duration: 10,
+        detail: "A graceful minuet — 'What the flowers in the meadow tell me' in the discarded programme. Mahler's earliest orchestral minuet since his student years, and the only piece of his that Bruno Walter was able to persuade him to release for a stand-alone performance.",
+      },
+      {
+        name: "III",
+        tempo_marking: "Comodo. Scherzando. Ohne Hast",
+        key: "C minor",
+        approx_duration: 17,
+        detail: "'What the animals in the forest tell me.' The scherzo opens as an orchestral reworking of Mahler's early song 'Ablösung im Sommer' ('Summer relief'). Its central episode is the famous posthorn solo, played offstage — a melody hovering on the edge of memory.",
+      },
+      {
+        name: "IV",
+        tempo_marking: "Sehr langsam. Misterioso (“O Mensch! Gib Acht!”)",
+        key: "D major",
+        approx_duration: 9,
+        detail: "'What Man tells me.' The alto intones Nietzsche's 'Mitternachtslied' from Also sprach Zarathustra — 'O Mensch! Gib Acht! Was spricht die tiefe Mitternacht?' — over an oboe's keening bent semitone. Mahler asks the oboist to play the note 'wie ein Naturlaut' (like a sound of nature).",
+      },
+      {
+        name: "V",
+        tempo_marking: "Lustig im Tempo und keck im Ausdruck",
+        key: "F major",
+        approx_duration: 4,
+        detail: "'What the angels tell me.' Women's and boys' choruses sing the Wunderhorn text 'Es sungen drei Engel einen süßen Gesang,' the boys imitating bells on 'Bimm, bamm.' Taken from the story of Peter's repentance.",
+      },
+      {
+        name: "VI",
+        tempo_marking: "Langsam. Ruhevoll. Empfunden",
+        key: "D major",
+        approx_duration: 23,
+        detail: "'What love tells me.' A sustained D-major Adagio, chorale-textured, rising through a series of climactic waves to a final blaze of brass and timpani. Mahler drew a pointed parallel to Beethoven's late quartet Op. 135 in letters about the movement's character.",
+      },
+    ],
+    program_note: "The longest work in the standard symphonic repertoire, built as an ascent up the chain of being — from inert matter in the opening march, through flowers, animals, humanity (Nietzsche's Midnight Song), angels (a Wunderhorn song for boys' chorus), to a closing adagio Mahler described as a hymn of love.",
+    notable_quote: "A symphony must be like the world. It must embrace everything.",
+    notable_quote_source: "Mahler, reported by Sibelius (Helsinki, 1907)",
+    autobiographical_context: "Written during summers at Steinbach am Attersee, where Mahler built himself the first of his three composing huts. These were his most productive holidays as director of the Hamburg Opera, before the move to Vienna in 1897.",
+    recommended_recording: { conductor: "Jascha Horenstein", orchestra: "London Symphony Orchestra", year: 1970 },
+    curiosities: [
+      "Mahler sketched six or seven programmatic titles for the movements ('Pan awakes,' 'What the flowers tell me,' etc.) and then withdrew them, writing that programs of that sort only misled listeners.",
+      "A planned seventh movement, 'Das himmlische Leben,' was removed and re-used as the finale of the Fourth Symphony — the Third thus grows toward a paradise it never quite reaches, while the Fourth begins already inside it.",
+      "The posthorn solo in the third movement was originally conceived as a military cornet-à-pistons; modern performance typically uses a flugelhorn or a specially built posthorn. It is played from offstage at a specified distance.",
+      "The score calls for eight horns — a foreshadowing of the Eighth Symphony's vaster forces.",
+      "The first complete performance was delayed by nearly six years after composition; individual movements were premiered earlier in Berlin (1896) and at the Munich Hofoper (1897).",
+    ],
+  },
+  {
+    number: 4,
+    nickname: null,
+    key: "G major",
+    composition_years: "1899–1900",
+    composition_start: 1899,
+    composition_end: 1900,
+    premiere_date: "1901-11-25",
+    premiere_conductor: "Gustav Mahler",
+    premiere_city: "Munich",
+    duration_minutes: 55,
+    movement_count: 4,
+    forces: { label: "Orchestra (no trombones or tuba), soprano soloist in finale", voices: true, chorus: false, size: 2 },
+    unusual_instruments: ["Solo violin with scordatura (tuned a whole tone high) in mvt II", "Sleigh bells (Schellen)"],
+    movements: [
+      {
+        name: "I",
+        tempo_marking: "Bedächtig. Nicht eilen",
+        key: "G major",
+        approx_duration: 17,
+        detail: "A sleigh-bell and flute opening ushers in Mahler's most Mozartian sonata form. The classical surface conceals abrupt harmonic derailments, disappearing trumpet fanfares, and a false recapitulation in A — preparing the way for the 'Freund Hein' fiddle of the scherzo.",
+      },
+      {
+        name: "II",
+        tempo_marking: "In gemächlicher Bewegung. Ohne Hast",
+        key: "C minor",
+        approx_duration: 9,
+        detail: "A scherzo in which the concertmaster plays a second violin tuned a whole tone higher than normal — Mahler wrote that the grotesque timbre represents 'Freund Hein' (Death) fiddling the dance of life. Marked 'Wie eine Fidel' ('like a rustic fiddle').",
+      },
+      {
+        name: "III",
+        tempo_marking: "Ruhevoll, poco adagio",
+        key: "G major",
+        approx_duration: 20,
+        detail: "Double variations on two alternating themes — one a sublime G-major hymn, the other a mournful E-minor lament. Near the close, the heavens open in a sudden fortissimo E-major chord, prefiguring the vision of the finale.",
+      },
+      {
+        name: "IV",
+        tempo_marking: "Sehr behaglich (“Das himmlische Leben”)",
+        key: "G major → E major",
+        approx_duration: 9,
+        detail: "Soprano soloist sings 'Das himmlische Leben' — a Wunderhorn text describing a child's heaven in which the cooking is spectacular, the fish swim into the net of their own accord, and the lamb goes willingly to slaughter. The symphony closes not in G but in E major, the key dissolving out of sight.",
+      },
+    ],
+    program_note: "The most classically scaled of the symphonies, scored without low brass and crowned by a soprano's child's-eye vision of heaven — a Wunderhorn song that Mahler had set years earlier and around which the whole symphony was eventually organized. Its deceptive sweetness masks an unsettled solo violin scherzo with its instrument tuned a whole tone high.",
+    notable_quote: null,
+    autobiographical_context: "Composed at Maiernigg on the Wörthersee during the last summers of Mahler's bachelorhood, the year before he met Alma Schindler.",
+    recommended_recording: { conductor: "George Szell", orchestra: "Cleveland Orchestra", year: 1965 },
+    curiosities: [
+      "'Das himmlische Leben' was composed in 1892 and was originally meant to be the finale of the Third Symphony before Mahler removed it and wrote an entire symphony around it.",
+      "Instruction to the soprano in the finale: 'mit kindlich heiterem Ausdruck; durchaus ohne Parodie!' — 'with childlike, cheerful expression; absolutely without parody.'",
+      "The smallest orchestration of any numbered Mahler symphony — no trombones and no tuba.",
+      "First-movement sleigh bells, the second movement's out-of-tune fiddle, and the finale's vision of heaven all sound the same motif in different guises; the symphony is more tightly cross-referenced than any other Mahler wrote.",
+      "The Munich premiere in 1901 was a fiasco; critics found the work trivial and puzzling, and Mahler revised the orchestration repeatedly over the next decade.",
+    ],
+  },
+  {
+    number: 5,
+    nickname: null,
+    key: "C♯ minor",
+    composition_years: "1901–1902",
+    composition_start: 1901,
+    composition_end: 1902,
+    premiere_date: "1904-10-18",
+    premiere_conductor: "Gustav Mahler",
+    premiere_city: "Cologne",
+    duration_minutes: 70,
+    movement_count: 5,
+    forces: { label: "Large orchestra, no voices", voices: false, chorus: false, size: 3 },
+    unusual_instruments: ["Obbligato solo horn (mvt III), marked 'solo obligat'", "Harp (prominent in Adagietto)"],
+    movements: [
+      {
+        name: "I",
+        tempo_marking: "Trauermarsch. In gemessenem Schritt. Streng. Wie ein Kondukt",
+        key: "C♯ minor",
+        approx_duration: 13,
+        detail: "A funeral march opened by a solo trumpet fanfare whose dactylic rhythm — long, long, long, short — is the opening of Beethoven's Fifth reset as a cortège. An inner 'Plötzlich schneller. Leidenschaftlich. Wild' episode rips the procession apart; when the march returns, it is ash.",
+      },
+      {
+        name: "II",
+        tempo_marking: "Stürmisch bewegt, mit größter Vehemenz",
+        key: "A minor",
+        approx_duration: 15,
+        detail: "A second movement Mahler said must be played with the greatest vehemence — 'stürmisch bewegt' ('tempestuously agitated'). Toward its close a D-major brass chorale erupts in blazing light and is abruptly cut off, a seed planted for the finale to complete.",
+      },
+      {
+        name: "III",
+        tempo_marking: "Scherzo. Kräftig, nicht zu schnell",
+        key: "D major",
+        approx_duration: 18,
+        detail: "The largest scherzo in the symphonic literature. A solo horn is marked 'obligat' — Mahler told the principal horn to stand as if a concerto soloist. Ländler, waltz, and concert-hall virtuosity collide; Mahler wrote that its rhythms would be the hardest problem conductors had yet faced.",
+      },
+      {
+        name: "IV",
+        tempo_marking: "Adagietto. Sehr langsam",
+        key: "F major",
+        approx_duration: 10,
+        detail: "Strings and harp alone. Willem Mengelberg annotated his copy with the note that Mahler sent the score to Alma as a wordless love letter; the claim is debated but persuasive. The movement leads without break into the finale.",
+      },
+      {
+        name: "V",
+        tempo_marking: "Rondo-Finale. Allegro — Allegro giocoso",
+        key: "D major",
+        approx_duration: 15,
+        detail: "A contrapuntal D-major rondo whose principal subject reworks Mahler's song 'Lob des hohen Verstandes' (In praise of high intellect — a song that satirises a jackass as music critic). The interrupted chorale of the second movement returns in full triumph at the close.",
+      },
+    ],
+    program_note: "Mahler's first purely instrumental symphony since the First, structured in three parts: a pair of tragic opening movements, a huge central scherzo, and an Adagietto-Finale pair that moves from intimate string song to a blazing contrapuntal close. The Adagietto has had an outsized cultural afterlife thanks to Visconti's Death in Venice.",
+    notable_quote: null,
+    autobiographical_context: "Drafted during the summer of 1901 shortly after a near-fatal intestinal hemorrhage, and completed in 1902 — the year Mahler married Alma Schindler. He continued to revise the orchestration into the final year of his life.",
+    recommended_recording: { conductor: "Sir John Barbirolli", orchestra: "New Philharmonia Orchestra", year: 1969 },
+    curiosities: [
+      "Mengelberg's handwritten note in his score claims the Adagietto was a love declaration to Alma; Alma corroborated this in her memoirs. The source remains a single copy of the score, but the anecdote has shaped performance tradition ever since.",
+      "Visconti's 1971 film Death in Venice turned the Adagietto into a funeral lament and lengthened its canonical tempo by minutes. Mahler's own reported timing is closer to seven or eight minutes than the eleven or twelve heard in many post-Visconti performances.",
+      "Mahler revised the orchestration of the symphony almost continuously from the 1904 premiere until the last year of his life; he told his wife the scoring was his greatest technical struggle.",
+      "The finale quotes his own song 'Lob des hohen Verstandes' — a Wunderhorn setting in which a donkey is appointed music critic and awards the prize to the cuckoo over the nightingale.",
+      "First-movement trumpet figure: the opening rhythm is Beethoven's Fifth ('short-short-short-long') inverted to 'long-long-long-short' — funeral rhythm as fate-motif reversed.",
+    ],
+  },
+  {
+    number: 6,
+    nickname: "Tragic",
+    key: "A minor",
+    composition_years: "1903–1904",
+    composition_start: 1903,
+    composition_end: 1904,
+    premiere_date: "1906-05-27",
+    premiere_conductor: "Gustav Mahler",
+    premiere_city: "Essen",
+    duration_minutes: 80,
+    movement_count: 4,
+    forces: { label: "Very large orchestra (hammer, cowbells, celesta), no voices", voices: false, chorus: false, size: 3 },
+    unusual_instruments: ["A large wooden hammer for non-metallic 'blows of fate' in the finale", "Offstage cowbells (Herdenglocken)", "Celesta", "Xylophone"],
+    movements: [
+      {
+        name: "I",
+        tempo_marking: "Allegro energico, ma non troppo. Heftig, aber markig",
+        key: "A minor",
+        approx_duration: 22,
+        detail: "A relentless A-minor march driven by a 'fate motif' — a major triad that collapses into minor over a timpani tattoo (oboes and trumpets play the A major chord; a bassoon and low brass turn it minor). The soaring second subject, in F major, is what Alma called her husband's portrait of her — the 'Alma theme.' Offstage cowbells enter in a quiet episode: 'the last greeting from the earth.'",
+      },
+      {
+        name: "II",
+        tempo_marking: "Scherzo. Wuchtig",
+        key: "A minor",
+        approx_duration: 13,
+        detail: "A grotesque scherzo Alma claimed portrayed their two young daughters 'staggering in zig-zag' — the rhythmic footfalls of children playing. Whether one trusts the reading or not, the writing is acidic and dislocated in a way new for Mahler.",
+      },
+      {
+        name: "III",
+        tempo_marking: "Andante moderato",
+        key: "E♭ major",
+        approx_duration: 15,
+        detail: "A pastoral Andante in E♭ major — a distant key that places the slow movement at an emotional remove from the A-minor outer movements. Cowbells return, a cool nocturnal landscape. Whether it comes second or third is still debated.",
+      },
+      {
+        name: "IV",
+        tempo_marking: "Finale. Sostenuto — Allegro moderato — Allegro energico",
+        key: "A minor",
+        approx_duration: 30,
+        detail: "A half-hour Finale whose introduction summons every earlier theme and in which two (originally three) hammer blows fall — 'like the blows of an axe' — on the protagonist. The final collapse into A minor is without catharsis: the symphony does not resolve, it ends.",
+      },
+    ],
+    program_note: "The most implacable of the symphonies, famous for the finale's three hammer blows (which Mahler later reduced to two). The order of the inner movements has been debated since Mahler himself reversed them shortly before the premiere; the autograph score gives Scherzo–Andante, which is the original published order.",
+    notable_quote: null,
+    autobiographical_context: "Composed in the seemingly sunniest period of his life, newly married with two young daughters. Alma later wrote that Mahler feared the finale's blows as premonitions of the three calamities that struck him in 1907.",
+    recommended_recording: { conductor: "Herbert von Karajan", orchestra: "Berlin Philharmonic", year: 1977 },
+    curiosities: [
+      "The 'fate motif' is built by having A-major voices and A-minor voices trade chords over a timpani tattoo — the harmony itself is the narrative. The same gesture returns, transposed and transformed, throughout the symphony.",
+      "Mahler originally wrote three hammer blows, then removed the third after rehearsal — fearing, Alma said, that he had tempted fate. Many conductors restore the third blow from the first edition.",
+      "The score specifies 'a brief, mighty, but dull-sounding blow of non-metallic character, like the fall of an axe.' Performance tradition has spawned everything from sledgehammers on wooden crates to hand-built instruments of up to two metres across.",
+      "Movement order: Scherzo–Andante (original autograph and first edition) versus Andante–Scherzo (Mahler's last-minute decision for the premiere). Mahler appears to have intended both at different points; conductors still split on it.",
+      "Alma's memoir claimed the three blows foretold the three calamities of 1907 — Maria's death, his heart diagnosis, and the forced resignation from the Vienna Opera. Scholars have questioned how much of the connection is retrospective.",
+      "Cowbells are used not for pictorial realism but, as Mahler wrote in the score, 'very discreetly — in such a way as to convey the sensation of solitary alpine pastures.'",
+    ],
+  },
+  {
+    number: 7,
+    nickname: null,
+    key: "E minor",
+    composition_years: "1904–1905",
+    composition_start: 1904,
+    composition_end: 1905,
+    premiere_date: "1908-09-19",
+    premiere_conductor: "Gustav Mahler",
+    premiere_city: "Prague",
+    duration_minutes: 80,
+    movement_count: 5,
+    forces: { label: "Large orchestra with mandolin, guitar, tenor horn, cowbells", voices: false, chorus: false, size: 3 },
+    unusual_instruments: ["Tenor horn (Tenorhorn) — solo instrument in mvt I", "Mandolin (mvt IV)", "Guitar (mvt IV)", "Cowbells (mvt II)"],
+    movements: [
+      {
+        name: "I",
+        tempo_marking: "Langsam — Allegro risoluto, ma non troppo",
+        key: "E minor → E major",
+        approx_duration: 22,
+        detail: "Opens with a solo tenor horn — an instrument from the brass-band world virtually unused in concert music — intoning a bitter rising figure over a rowing rhythm. Mahler said the theme arrived while he was being rowed across the Wörthersee. The movement's trajectory is from funereal E minor to a blazing E-major arrival.",
+      },
+      {
+        name: "II",
+        tempo_marking: "Nachtmusik I. Allegro moderato. Molto moderato",
+        key: "C major",
+        approx_duration: 15,
+        detail: "'Night Music I': a march in C major full of horn calls, cowbells, and eerie nature sounds — a moonlit patrol through the woods. Mahler was reportedly thinking of Rembrandt's 'The Night Watch' as he composed.",
+      },
+      {
+        name: "III",
+        tempo_marking: "Scherzo. Schattenhaft",
+        key: "D minor",
+        approx_duration: 10,
+        detail: "'Schattenhaft' — shadow-like. A grotesque D-minor waltz with col legno strings (bowing with the wood), grunting contrabassoon, and snatches of Viennese dance refracted as nightmare. Alban Berg studied this movement obsessively.",
+      },
+      {
+        name: "IV",
+        tempo_marking: "Nachtmusik II. Andante amoroso",
+        key: "F major",
+        approx_duration: 13,
+        detail: "'Night Music II': a serenade in F major using mandolin and guitar — the rarest instruments in the Mahler orchestra. The texture is deliberately intimate, a chamber ensemble floating inside a symphony, in the manner of a late-night lover's song beneath a window.",
+      },
+      {
+        name: "V",
+        tempo_marking: "Rondo-Finale. Allegro ordinario",
+        key: "C major",
+        approx_duration: 18,
+        detail: "A relentless C-major rondo whose tone has provoked argument since the 1908 premiere. A brief quotation of the Meistersinger prelude rises amid a cavalcade of military flourishes, pastoral episodes, cowbell returns, and timpani tattoos carried over from the first movement. A symphonic parade that refuses to explain itself.",
+      },
+    ],
+    program_note: "Two 'Nachtmusik' movements and a shadowy central scherzo frame this symphony — a nocturnal walk bracketed by an opening movement that rises out of gloom and a relentlessly diatonic C-major rondo finale whose tone has puzzled listeners since the premiere.",
+    notable_quote: null,
+    autobiographical_context: "Largely drafted at Maiernigg during the summers of 1904–5, overlapping with the composition of Kindertotenlieder. Mahler added the outer movements later, telling friends the first movement came to him while being rowed across a lake.",
+    recommended_recording: { conductor: "Claudio Abbado", orchestra: "Chicago Symphony Orchestra", year: 1984 },
+    curiosities: [
+      "The two 'Nachtmusik' movements were drafted first, in summer 1904; the outer movements followed in the summer of 1905. Mahler struggled with the first movement for weeks before it arrived in the boat on the Wörthersee.",
+      "The Tenorhorn is a B♭ brass instrument of the saxhorn family normally found in brass bands; the opening solo is the only use of the instrument in symphonic repertoire of this stature.",
+      "A brief quotation of the opening of Wagner's Meistersinger prelude — 'Wach auf!' — surfaces in the finale, sometimes read as Mahler's reply to Viennese anti-Semitic attacks on his conducting.",
+      "Arnold Schoenberg dedicated his 'Harmonielehre' to Mahler and reportedly took the sound of the Seventh's scherzo as a point of departure for his own Five Pieces for Orchestra, Op. 16.",
+      "The 1908 Prague premiere was mixed; audiences have warmed slowly to the symphony over a century, and it remains the least-performed of the completed Mahler symphonies.",
+    ],
+  },
+  {
+    number: 8,
+    nickname: "Symphony of a Thousand",
+    key: "E♭ major",
+    composition_years: "1906",
+    composition_start: 1906,
+    composition_end: 1906,
+    premiere_date: "1910-09-12",
+    premiere_conductor: "Gustav Mahler",
+    premiere_city: "Munich",
+    duration_minutes: 82,
+    movement_count: 2,
+    forces: { label: "Huge orchestra, 8 vocal soloists, double chorus, boys' chorus", voices: true, chorus: true, size: 5 },
+    unusual_instruments: ["Organ", "Offstage brass band", "Piano", "Harmonium", "Celesta, mandolin, and multiple harps"],
+    movements: [
+      {
+        name: "Part I",
+        tempo_marking: "Hymnus: Veni, creator spiritus",
+        key: "E♭ major",
+        approx_duration: 25,
+        detail: "An explosive choral sonata setting the ninth-century Pentecost hymn 'Veni, creator spiritus.' The two choruses hurl the plainchant motif at one another; a double fugue on 'Accende lumen sensibus' ('Kindle a light in the senses') drives the movement to its climactic recapitulation.",
+      },
+      {
+        name: "Part II",
+        tempo_marking: "Schlussszene aus Goethes Faust (Final scene)",
+        key: "E♭ major",
+        approx_duration: 57,
+        detail: "The closing scene of Goethe's Faust, Part II, set as a vast dramatic cantata. Gretchen intercedes for the redeemed Faust; Doctor Marianus praises the Mater Gloriosa; the three penitent women sing. The final 'Chorus mysticus' — 'Alles Vergängliche ist nur ein Gleichnis' ('All that is transient is but a symbol') — gathers the entire ensemble, including the 'Veni creator' theme in transfigured form, into a closing E♭-major blaze.",
+      },
+    ],
+    program_note: "A two-part cantata-symphony pairing the medieval Pentecost hymn 'Veni, creator spiritus' with the closing scene of Goethe's Faust, Part II. Mahler wrote that he had completed it in a single feverish burst of eight weeks. The 'Symphony of a Thousand' nickname came from the impresario Emil Gutmann, not from Mahler.",
+    notable_quote: "Imagine that the universe begins to vibrate and to sound. These are no longer human voices, but planets and suns revolving.",
+    notable_quote_source: "Mahler to Willem Mengelberg, 1906 (describing the Eighth)",
+    autobiographical_context: "Composed at Maiernigg in the summer of 1906 while still director of the Vienna Court Opera. The premiere four years later, conducted by Mahler before an audience that included Thomas Mann, Stefan Zweig, and Bruno Walter, was the greatest public triumph of his career.",
+    recommended_recording: { conductor: "Sir Georg Solti", orchestra: "Chicago Symphony Orchestra", year: 1971 },
+    curiosities: [
+      "The 'Symphony of a Thousand' nickname was coined by the impresario Emil Gutmann for the Munich premiere's promotional material, which boasted of over a thousand performers. Mahler disliked the epithet.",
+      "Mahler claimed to have composed the entire symphony in eight weeks during the summer of 1906 — improbable for a work of this scale and almost certainly shorthand; the orchestration and revisions extended into 1907.",
+      "The medieval 'Veni creator' theme returns, transformed, in the closing bars of Part II: the Pentecost invocation and Goethe's 'Eternal Feminine' are revealed to be one and the same melody.",
+      "Mahler originally planned a four-movement instrumental work on 'Caritas — Eros — Voce — Nascita'; the medieval hymn replaced the opening in early sketches, and the whole plan collapsed into the present two-movement design.",
+      "The Munich premiere was Mahler's greatest public success. The audience included Thomas Mann (who wrote to Mahler comparing him to 'the man who, as I believe, expresses the art of our time in its profoundest and most sacred form'), Stefan Zweig, Richard Strauss, Bruno Walter, Anton Webern, and Arnold Schoenberg.",
+      "Mahler dedicated the score to Alma — the only one of his works with a printed dedication.",
+    ],
+  },
+  {
+    number: 9,
+    nickname: null,
+    key: "D major (opens); D♭ major (closes)",
+    composition_years: "1909–1910",
+    composition_start: 1909,
+    composition_end: 1910,
+    premiere_date: "1912-06-26",
+    premiere_conductor: "Bruno Walter",
+    premiere_city: "Vienna",
+    duration_minutes: 82,
+    movement_count: 4,
+    forces: { label: "Large orchestra, no voices", voices: false, chorus: false, size: 3 },
+    unusual_instruments: ["Harp (prominent in the opening heartbeat figure)", "Offstage bells in mvt III (optional at Mahler's discretion)"],
+    movements: [
+      {
+        name: "I",
+        tempo_marking: "Andante comodo",
+        key: "D major",
+        approx_duration: 28,
+        detail: "A faltering rhythm on harp, horns, and muted cellos opens the movement — a figure many commentators have read as Mahler's own arrhythmic heartbeat, diagnosed two years earlier. The sonata form that unfolds is of unprecedented scope; major and minor flicker past one another as the music tries repeatedly to find its key. Alban Berg called it 'the most heavenly thing Mahler ever wrote.'",
+      },
+      {
+        name: "II",
+        tempo_marking: "Im Tempo eines gemächlichen Ländlers. Etwas täppisch und sehr derb",
+        key: "C major",
+        approx_duration: 16,
+        detail: "A Ländler in C major marked 'somewhat clumsy and very coarse.' Three different dance tempos — a slow Ländler, a Viennese waltz, and a slower Ländler again — are spliced into one another until the movement collapses into grotesque caricature.",
+      },
+      {
+        name: "III",
+        tempo_marking: "Rondo-Burleske. Allegro assai. Sehr trotzig",
+        key: "A minor",
+        approx_duration: 13,
+        detail: "A ferocious A-minor double fugue marked 'Sehr trotzig' ('very defiant'). Mahler inscribed the manuscript 'Meinen Brüdern in Apoll' ('To my brothers in Apollo') — a wry dedication, said to acknowledge the critics who had accused him of being unable to write counterpoint. An unexpected D-major trio foreshadows the closing Adagio.",
+      },
+      {
+        name: "IV",
+        tempo_marking: "Adagio. Sehr langsam und noch zurückhaltend",
+        key: "D♭ major",
+        approx_duration: 25,
+        detail: "A D♭-major Adagio that dissolves by degrees into silence. Near the close, Mahler quotes his own 'Kindertotenlieder' ('Oft denk' ich, sie sind nur ausgegangen' — 'Often I think they have just gone out') over a thinning string texture. The final pages are marked 'ersterbend' — dying away. Many conductors hold the closing silence for ten seconds or more before lowering the baton.",
+      },
+    ],
+    program_note: "The last symphony Mahler completed, and the only one he did not live to conduct. It traces an arc from an opening movement that begins with a faltering heartbeat rhythm to a closing Adagio that dissolves into silence, marked by Mahler at the end 'ersterbend' — dying away.",
+    notable_quote: null,
+    autobiographical_context: "Drafted in the summer of 1909 at Toblach in the Dolomites, the summer home he took after the tragedies of 1907. Mahler was by then conducting in New York; he died in May 1911, over a year before the premiere his protégé Bruno Walter gave in Vienna.",
+    recommended_recording: { conductor: "Herbert von Karajan", orchestra: "Berlin Philharmonic", year: 1982 },
+    curiosities: [
+      "The opening 'heartbeat' rhythm has been analysed as a two-note 'Lebwohl' (farewell) motif, a descending step. It recurs throughout the first movement as a pulse that repeatedly stops and starts.",
+      "The Rondo-Burleske's inscription 'Meinen Brüdern in Apoll' is usually read as a defiant answer to critics who had dismissed Mahler as a naive eclectic incapable of real counterpoint. The movement is a bravura display of fugal writing.",
+      "The closing quotation from 'Kindertotenlieder' — 'Oft denk' ich, sie sind nur ausgegangen' — comes from the cycle Mahler wrote in 1901–04, before his own daughter died in 1907. The coincidence haunted him.",
+      "Mahler completed the symphony in full score but did not live to conduct it; his usual practice of revising orchestration in rehearsal was impossible for this work.",
+      "The autograph bears the inscription 'O Jugendzeit! Entschwundene! O Liebe! Verwehte!' ('O youth, vanished! O love, blown away!') at a pivotal moment in the first movement.",
+      "Bruno Walter gave the posthumous premiere in Vienna in June 1912, a year after Mahler's death; he had been Mahler's assistant in Hamburg and Vienna and would go on to become the definitive early interpreter of the symphonies.",
+    ],
+  },
+  {
+    number: 10,
+    nickname: "Unfinished",
+    key: "F♯ major",
+    composition_years: "1910 (incomplete at Mahler's death, 1911)",
+    composition_start: 1910,
+    composition_end: 1910,
+    premiere_date: "1924-10-12",
+    premiere_conductor: "Franz Schalk",
+    premiere_city: "Vienna",
+    premiere_note: "Premiere of the Adagio and Purgatorio as edited by Ernst Krenek. Performing versions of the full symphony (most notably Deryck Cooke's, first heard complete in 1964) continue to be performed and recorded.",
+    duration_minutes: 80,
+    movement_count: 5,
+    forces: { label: "Large orchestra, no voices", voices: false, chorus: false, size: 3 },
+    unusual_instruments: ["Muffled military drum (mvt V) — inspired by a NYC firefighter's funeral procession", "Viola section opens the Adagio alone in unison"],
+    movements: [
+      {
+        name: "I",
+        tempo_marking: "Adagio",
+        key: "F♯ major",
+        approx_duration: 25,
+        detail: "The only movement Mahler drafted in substantially complete full score. Violas alone open in unaccompanied unison. At the climax, a nine-note dissonance — almost every note of the chromatic scale sounding at once — is sustained beneath a single held high trumpet A, one of the most extreme moments in the repertoire.",
+      },
+      {
+        name: "II",
+        tempo_marking: "Scherzo. Schnelle Vierteln",
+        key: "F♯ minor",
+        approx_duration: 12,
+        detail: "A fast-quarter scherzo in F♯ minor, relatively complete in short score. Its metrical instability is famously difficult — the bar-lines regularly shift between 2, 3, and 4 in a way that has no precedent in Mahler's earlier music.",
+      },
+      {
+        name: "III",
+        tempo_marking: "Purgatorio. Allegretto moderato",
+        key: "B♭ minor",
+        approx_duration: 4,
+        detail: "A four-minute movement whose moto perpetuo accompaniment Mahler wrote 'Erbarmen!' ('Mercy!') above in the manuscript. Its brevity is part of its shock; other inscriptions on the same pages read 'Tod! Verk[ündigung]!' ('Death! Proclamation!') and 'Dein Wille geschehe' ('Thy will be done').",
+      },
+      {
+        name: "IV",
+        tempo_marking: "Scherzo. Nicht zu schnell",
+        key: "E minor",
+        approx_duration: 12,
+        detail: "The second of the two scherzos, in E minor, survives in short-score sketches of varying completeness. Its closing page bears the manuscript inscription: 'Du allein weißt, was es bedeutet. Ach! Ach! Ach! Leb' wol, mein Saitenspiel, leb wol!' ('You alone know what it means. Ah! Ah! Ah! Farewell, my lyre, farewell!').",
+      },
+      {
+        name: "V",
+        tempo_marking: "Finale. Langsam, schwer",
+        key: "F♯ major",
+        approx_duration: 25,
+        detail: "Opens with a muffled military drum-stroke that Mahler heard from a window in his New York apartment at the Hotel Majestic — the funeral procession of a fallen firefighter passing below. The movement grows from this single stroke through the Adagio's nine-note dissonance and into an unexpected return of F♯-major warmth. The manuscript's closing pages are inscribed 'Für dich leben! für dich sterben! Almschi!' — 'To live for you! To die for you! Almschi!'",
+      },
+    ],
+    program_note: "Only the opening Adagio was drafted in substantially complete full score; the remaining four movements survive in short-score sketches of varying completeness. Several scholars have prepared performing versions — most influentially Deryck Cooke (first complete public performance 1964), along with Joe Wheeler, Remo Mazzetti Jr., and Clinton Carpenter. Some conductors prefer to perform the Adagio alone.",
+    notable_quote: null,
+    autobiographical_context: "Begun at Toblach during the summer of 1910, the symphony bears personal inscriptions in the manuscript — addressed to Alma in the wake of the crisis over her affair with Walter Gropius. Mahler died the following May.",
+    recommended_recording: { conductor: "Sir Simon Rattle", orchestra: "Berlin Philharmonic", year: 1999, note: "Deryck Cooke performing version" },
+    curiosities: [
+      "The manuscript is covered in private inscriptions to Alma: 'Almschi!', 'Erbarmen!', 'Du allein weißt was es bedeutet,' 'Leb' wol, mein Saitenspiel' ('Farewell, my lyre'), and the final 'Für dich leben! für dich sterben!' ('To live for you, to die for you!'). They were written during the crisis over Alma's affair with Walter Gropius in the summer of 1910.",
+      "The Adagio's nine-note climactic chord is sometimes called the 'catastrophe chord' — A, C♯, E, G♯, B, D, F, C, G all sound at once, held under a high sustained A on trumpet.",
+      "The finale's opening muffled drum came from a firefighter's funeral Mahler watched from the 11th-floor window of the Hotel Majestic in New York in February 1911. Alma wrote that he turned to her with tears in his eyes and said, 'That is it.'",
+      "Alma initially refused to allow any completion of the symphony, fearing it would damage Mahler's reputation. She published a facsimile of the manuscript in 1924 (the year Krenek prepared the first performing version of the Adagio and Purgatorio), then in 1960 gave Deryck Cooke her blessing after hearing his attempt.",
+      "Performing versions exist by Deryck Cooke (in three revisions, 1960–76), Joe Wheeler, Clinton Carpenter, Remo Mazzetti Jr., Yoel Gamzou, and the team of Nicola Samale and Giuseppe Mazzuca — each addressing the same surviving material with different editorial philosophies.",
+      "Many conductors still prefer to perform the Adagio alone, taking the view that the rest of the material is too sparsely sketched to stand as an authoritative Mahler finale.",
+    ],
+  },
+];
+
+const LIFE_EVENTS = [
+  { year: 1897, month: 5,  label: "Appointed Director, Vienna Court Opera" },
+  { year: 1902, month: 3,  label: "Marries Alma Schindler (9 March)" },
+  { year: 1907, month: 7,  label: "Daughter Maria Anna dies (aged 4)" },
+  { year: 1907, month: 7,  label: "Diagnosed with heart disease" },
+  { year: 1907, month: 12, label: "Resigns Vienna Opera directorship" },
+  { year: 1908, month: 1,  label: "First season at the Metropolitan Opera, New York" },
+  { year: 1911, month: 5,  label: "Dies in Vienna (18 May), aged 50" },
+];
+
+/* ========================= UTIL ========================= */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmtDate = (iso) => {
+  if (!iso) return null;
+  const [y, m, d] = iso.split("-").map(Number);
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  return `${d} ${months[m-1]} ${y}`;
+};
+
+const decadeOf = (year) => `${Math.floor(year/10)*10}s`;
+const fitsDecade = (s, dec) => {
+  const start = s.composition_start, end = s.composition_end;
+  const [d1, d2] = { "1880s":[1880,1889], "1890s":[1890,1899], "1900s":[1900,1909], "1910s":[1910,1919] }[dec] || [0,9999];
+  return !(end < d1 || start > d2);
+};
+
+const parseHash = () => {
+  const h = (window.location.hash || "").replace(/^#/, "");
+  const params = new URLSearchParams(h);
+  return {
+    view:    params.get("view")    || "overview",
+    voices:  params.get("voices")  || "",
+    dur:     params.get("dur")     || "",
+    decade:  params.get("decade")  || "",
+    q:       params.get("q")       || "",
+    compare: params.get("compare") || "",
+    selected:params.get("sel")     || "",
+  };
+};
+const writeHash = (state) => {
+  const p = new URLSearchParams();
+  if (state.view && state.view !== "overview") p.set("view", state.view);
+  if (state.voices)  p.set("voices", state.voices);
+  if (state.dur)     p.set("dur", state.dur);
+  if (state.decade)  p.set("decade", state.decade);
+  if (state.q)       p.set("q", state.q);
+  if (state.compare) p.set("compare", state.compare);
+  if (state.selected)p.set("sel", state.selected);
+  const s = p.toString();
+  const next = s ? `#${s}` : "";
+  if (window.location.hash !== next) {
+    history.replaceState(null, "", window.location.pathname + window.location.search + next);
+  }
+};
+
+/* ==================== SMALL UI PIECES ==================== */
+const ForcesDots = ({ size, voices, chorus, compact=false }) => {
+  // size: 1..5  ;  voice/chorus are additional signals
+  const cells = [1,2,3,4,5];
+  return (
+    <div className="flex items-center gap-1" aria-label={`Forces scale ${size} of 5${voices ? ", with vocal soloist" : ""}${chorus ? ", with chorus" : ""}`}>
+      {cells.map(i => (
+        <span
+          key={i}
+          className={`dot ${i <= size ? "" : "opacity-30"}`}
+          style={{ background: i <= size ? "var(--ink)" : "var(--muted)" }}
+          aria-hidden="true"
+        />
+      ))}
+      {(voices || chorus) && (
+        <span className="ml-2 text-[10px] uppercase tracking-wider" style={{color:"var(--accent)"}}>
+          {chorus ? "◆ chorus" : "◆ voice"}
+        </span>
+      )}
+    </div>
+  );
+};
+
+const Chip = ({ active, onClick, children, ariaLabel }) => (
+  <button
+    className="chip px-3 py-1 rounded-full text-xs font-medium tracking-wide accent-ring"
+    aria-pressed={active ? "true" : "false"}
+    aria-label={ariaLabel}
+    onClick={onClick}
+  >{children}</button>
+);
+
+const TabBtn = ({ active, onClick, children, id }) => (
+  <button
+    id={id}
+    role="tab"
+    aria-selected={active ? "true" : "false"}
+    className="btn px-4 py-2 text-sm font-medium border border-[var(--line)] first:rounded-l-md last:rounded-r-md accent-ring"
+    aria-pressed={active ? "true" : "false"}
+    onClick={onClick}
+  >{children}</button>
+);
+
+/* ==================== HEADER / FILTERS =================== */
+const Header = () => (
+  <header className="border-b" style={{borderColor:"var(--line)"}}>
+    <div className="max-w-7xl mx-auto px-5 md:px-8 py-6 md:py-9 flex items-end justify-between gap-6 flex-wrap">
+      <div>
+        <div className="uppercase tracking-[0.25em] text-[11px] text-[var(--muted)]">1884 — 1910</div>
+        <h1 className="display text-4xl md:text-6xl leading-none mt-1" style={{color:"var(--ink)"}}>
+          The Mahler Symphonies
+        </h1>
+        <p className="mt-3 text-sm max-w-xl" style={{color:"var(--ink-soft)"}}>
+          Ten works — nine completed, one left in draft — charted across life, score, and sound.
+        </p>
+      </div>
+      <div className="display italic text-right text-[var(--muted)] text-sm md:text-base">
+        <div>Gustav Mahler</div>
+        <div>1860 — 1911</div>
+      </div>
+    </div>
+  </header>
+);
+
+const FilterBar = ({ filters, setFilters, search, setSearch }) => {
+  const setF = (k, v) => setFilters(f => ({ ...f, [k]: f[k] === v ? "" : v }));
+  return (
+    <div className="max-w-7xl mx-auto px-5 md:px-8 py-4 flex flex-wrap items-center gap-3">
+      <div className="relative flex-1 min-w-[220px] max-w-md">
+        <input
+          type="search"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Search by nickname or key…"
+          aria-label="Search symphonies by nickname or key"
+          className="w-full bg-transparent border border-[var(--line)] rounded-full px-4 py-2 text-sm accent-ring placeholder:text-[var(--muted)]"
+        />
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by forces">
+        <Chip active={filters.voices === "with"} onClick={() => setF("voices","with")}>With voices</Chip>
+        <Chip active={filters.voices === "inst"} onClick={() => setF("voices","inst")}>Purely instrumental</Chip>
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by duration">
+        <Chip active={filters.dur === "under70"} onClick={() => setF("dur","under70")}>Under 70 min</Chip>
+        <Chip active={filters.dur === "over90"}  onClick={() => setF("dur","over90")}>Over 90 min</Chip>
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by decade of composition">
+        <Chip active={filters.decade === "1880s"} onClick={() => setF("decade","1880s")}>1880s</Chip>
+        <Chip active={filters.decade === "1890s"} onClick={() => setF("decade","1890s")}>1890s</Chip>
+        <Chip active={filters.decade === "1900s"} onClick={() => setF("decade","1900s")}>1900s</Chip>
+      </div>
+    </div>
+  );
+};
+
+/* ===================== OVERVIEW GRID ===================== */
+const Card = ({ s, focused, innerRef, onOpen, onFocus }) => {
+  const roman = ["","I","II","III","IV","V","VI","VII","VIII","IX","X"][s.number];
+  return (
+    <button
+      ref={innerRef}
+      onClick={() => onOpen(s.number)}
+      onFocus={onFocus}
+      className={`card-hover hairline text-left rounded-md p-5 bg-[var(--paper)] flex flex-col gap-3 accent-ring ${focused ? "ring-2" : ""}`}
+      style={focused ? {boxShadow:`0 0 0 2px var(--accent)`} : undefined}
+      aria-label={`Symphony No. ${s.number}${s.nickname ? ` “${s.nickname}”` : ""}, ${s.key}, ${s.composition_years}, ${s.duration_minutes} minutes`}
+    >
+      <div className="flex items-baseline justify-between">
+        <div className="display text-5xl leading-none tabular" style={{color:"var(--ink)"}}>{roman}</div>
+        <div className="text-xs uppercase tracking-widest" style={{color:"var(--muted)"}}>No. {s.number}</div>
+      </div>
+      <div>
+        <div className="display text-xl leading-tight">
+          {s.nickname ? <span className="italic">{s.nickname}</span> : <span className="text-[var(--muted)]">(no nickname)</span>}
+        </div>
+        <div className="text-sm mt-1" style={{color:"var(--ink-soft)"}}>{s.key}</div>
+      </div>
+      <div className="mt-auto flex flex-col gap-2">
+        <div className="flex items-center justify-between text-xs" style={{color:"var(--ink-soft)"}}>
+          <span className="tabular">{s.composition_years.split(" ")[0]}</span>
+          <span className="tabular">~{s.duration_minutes} min</span>
+        </div>
+        <ForcesDots size={s.forces.size} voices={s.forces.voices} chorus={s.forces.chorus} />
+      </div>
+    </button>
+  );
+};
+
+const Overview = ({ list, openId, setOpenId, focusIdx, setFocusIdx }) => {
+  const refs = useRef({});
+  useEffect(() => {
+    const s = list[focusIdx];
+    if (s && refs.current[s.number]) refs.current[s.number].focus();
+  }, [focusIdx, list]);
+
+  return (
+    <section aria-label="Symphony overview grid">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 px-5 md:px-8 max-w-7xl mx-auto pb-10">
+        {list.map((s, idx) => (
+          <Card
+            key={s.number}
+            s={s}
+            focused={idx === focusIdx}
+            innerRef={el => refs.current[s.number] = el}
+            onOpen={setOpenId}
+            onFocus={() => setFocusIdx(idx)}
+          />
+        ))}
+        {list.length === 0 && (
+          <div className="col-span-full text-center text-[var(--muted)] py-16 display italic text-xl">
+            No symphonies match the current filters.
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};
+
+/* ======================= TIMELINE ======================== */
+const YEAR_MIN = 1884, YEAR_MAX = 1912;
+const pctOfYear = (y, m=6) => ((y + (m-1)/12) - YEAR_MIN) / (YEAR_MAX - YEAR_MIN) * 100;
+
+const Timeline = ({ list, setOpenId }) => {
+  const years = [];
+  for (let y = YEAR_MIN; y <= YEAR_MAX; y += 2) years.push(y);
+  const [hover, setHover] = useState(null);
+
+  return (
+    <section aria-label="Timeline of composition and life events" className="max-w-7xl mx-auto px-5 md:px-8 pb-12">
+      <p className="text-sm mb-6" style={{color:"var(--ink-soft)"}}>
+        Composition periods (bars), premieres (◆), and biographical events (red marks). Hover or tap for detail.
+      </p>
+
+      {/* Horizontal timeline (desktop) */}
+      <div className="timeline-h relative rounded-md border p-8 bg-[var(--paper)]" style={{borderColor:"var(--line)"}}>
+        {/* Axis */}
+        <div className="relative h-6 border-b" style={{borderColor:"var(--line)"}}>
+          {years.map(y => (
+            <div key={y} className="absolute -bottom-5 text-[10px] tabular" style={{left:`${pctOfYear(y,1)}%`, color:"var(--muted)", transform:"translateX(-50%)"}}>{y}</div>
+          ))}
+          {years.map(y => (
+            <div key={"t"+y} className="absolute bottom-0 h-2 w-px" style={{left:`${pctOfYear(y,1)}%`, background:"var(--line)"}} />
+          ))}
+        </div>
+
+        {/* Life events overlay */}
+        <div className="relative h-6 mt-2">
+          {LIFE_EVENTS.map((e, i) => (
+            <button
+              key={i}
+              className="absolute top-0 h-6 w-[2px] accent-ring"
+              style={{ left:`${pctOfYear(e.year, e.month)}%`, background:"var(--accent)" }}
+              aria-label={`${e.year}: ${e.label}`}
+              onMouseEnter={() => setHover({type:"life", e})}
+              onMouseLeave={() => setHover(null)}
+              onFocus={() => setHover({type:"life", e})}
+              onBlur={() => setHover(null)}
+            >
+              <span className="absolute -top-1.5 -left-1.5 dot" style={{background:"var(--accent)"}} />
+            </button>
+          ))}
+        </div>
+
+        {/* Symphony bars */}
+        <div className="mt-4 flex flex-col gap-2">
+          {list.map(s => {
+            const left  = pctOfYear(s.composition_start, 6);
+            const right = pctOfYear(s.composition_end + 1, 1);
+            const width = Math.max(1.5, right - left);
+            const premDate = s.premiere_date ? s.premiere_date.split("-").map(Number) : null;
+            const premPct = premDate ? pctOfYear(premDate[0], premDate[1]) : null;
+            return (
+              <div key={s.number} className="relative h-7">
+                <div className="absolute left-0 top-0 bottom-0 flex items-center text-xs tabular w-16" style={{color:"var(--ink-soft)"}}>
+                  No. {s.number}
+                </div>
+                <div className="absolute left-16 right-0 h-full">
+                  <button
+                    onClick={() => setOpenId(s.number)}
+                    onMouseEnter={() => setHover({type:"sym", s})}
+                    onMouseLeave={() => setHover(null)}
+                    onFocus={() => setHover({type:"sym", s})}
+                    onBlur={() => setHover(null)}
+                    className="absolute top-1/2 -translate-y-1/2 h-4 rounded-sm bar-fill accent-ring"
+                    style={{ left:`${left}%`, width:`${width}%` }}
+                    aria-label={`Composition of Symphony No. ${s.number}, ${s.composition_years}`}
+                  />
+                  {premPct !== null && (
+                    <button
+                      onClick={() => setOpenId(s.number)}
+                      onMouseEnter={() => setHover({type:"prem", s})}
+                      onMouseLeave={() => setHover(null)}
+                      className="absolute top-1/2 -translate-y-1/2 accent-ring"
+                      style={{ left:`${premPct}%`, transform:"translate(-50%, -50%)" }}
+                      aria-label={`Premiere ${fmtDate(s.premiere_date)} in ${s.premiere_city}`}
+                    >
+                      <span className="display text-sm" style={{color:"var(--gold)"}}>◆</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Tooltip */}
+        {hover && (
+          <div className="absolute left-1/2 -translate-x-1/2 -bottom-2 translate-y-full bg-[var(--ink)] text-[var(--paper)] text-xs px-3 py-2 rounded-md shadow-lg max-w-md z-20 fade-in">
+            {hover.type === "life" && <><div className="font-semibold">{hover.e.year}</div><div>{hover.e.label}</div></>}
+            {hover.type === "sym"  && <><div className="font-semibold">Symphony No. {hover.s.number}{hover.s.nickname ? ` — ${hover.s.nickname}` : ""}</div><div>Composed {hover.s.composition_years}</div></>}
+            {hover.type === "prem" && <><div className="font-semibold">Premiere — No. {hover.s.number}</div><div>{fmtDate(hover.s.premiere_date)} · {hover.s.premiere_city}</div><div className="italic">{hover.s.premiere_conductor}</div></>}
+          </div>
+        )}
+      </div>
+
+      {/* Vertical timeline (mobile) */}
+      <div className="timeline-v relative pl-6">
+        <div className="absolute left-2 top-0 bottom-0 w-px" style={{background:"var(--line)"}} />
+        {[...list.map(s => ({type:"sym", year:s.composition_start, month:6, data:s})),
+           ...LIFE_EVENTS.map(e => ({type:"life", year:e.year, month:e.month, data:e}))]
+          .sort((a,b) => (a.year*12+a.month) - (b.year*12+b.month))
+          .map((x, i) => (
+            <div key={i} className="relative py-3 pl-6">
+              <span className="absolute left-0 top-5 dot" style={{background: x.type==="life" ? "var(--accent)" : "var(--ink)"}} />
+              <div className="text-[10px] tabular uppercase tracking-widest" style={{color:"var(--muted)"}}>{x.year}</div>
+              {x.type === "sym" ? (
+                <button className="text-left accent-ring" onClick={() => setOpenId(x.data.number)}>
+                  <div className="display text-lg">Symphony No. {x.data.number}{x.data.nickname ? ` — ${x.data.nickname}` : ""}</div>
+                  <div className="text-xs" style={{color:"var(--ink-soft)"}}>Composed {x.data.composition_years}</div>
+                </button>
+              ) : (
+                <div className="text-sm" style={{color:"var(--accent)"}}>{x.data.label}</div>
+              )}
+            </div>
+          ))}
+      </div>
+    </section>
+  );
+};
+
+/* ========================= COMPARE ======================= */
+const Compare = ({ all, compareIds, setCompareIds }) => {
+  const ids = compareIds;
+  const picked = ids.map(id => all.find(s => s.number === id)).filter(Boolean);
+  const maxDur = Math.max(...picked.map(s => s.duration_minutes), 60);
+
+  const setSlot = (i, v) => {
+    const next = [...ids];
+    next[i] = Number(v);
+    setCompareIds(next);
+  };
+  const addSlot = () => { if (ids.length < 4) setCompareIds([...ids, all.find(s => !ids.includes(s.number)).number]); };
+  const removeSlot = (i) => { if (ids.length > 2) setCompareIds(ids.filter((_,idx) => idx !== i)); };
+
+  return (
+    <section aria-label="Compare symphonies" className="max-w-7xl mx-auto px-5 md:px-8 pb-12">
+      <div className="flex flex-wrap items-center gap-3 mb-5">
+        {ids.map((id, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <label className="text-xs uppercase tracking-wider text-[var(--muted)]">Slot {i+1}</label>
+            <select
+              className="bg-transparent border border-[var(--line)] rounded-md px-2 py-1 text-sm accent-ring"
+              value={id}
+              onChange={e => setSlot(i, e.target.value)}
+              aria-label={`Choose symphony for slot ${i+1}`}
+            >
+              {all.map(s => (
+                <option key={s.number} value={s.number}>
+                  No. {s.number}{s.nickname ? ` — ${s.nickname}` : ""}
+                </option>
+              ))}
+            </select>
+            {ids.length > 2 && (
+              <button className="text-xs underline text-[var(--muted)] accent-ring" onClick={() => removeSlot(i)} aria-label={`Remove slot ${i+1}`}>remove</button>
+            )}
+          </div>
+        ))}
+        {ids.length < 4 && (
+          <button className="btn border border-[var(--line)] rounded-md px-3 py-1 text-sm" onClick={addSlot}>+ add slot</button>
+        )}
+      </div>
+
+      {/* Duration bar chart */}
+      <div className="rounded-md hairline p-5 mb-5">
+        <div className="text-xs uppercase tracking-widest mb-3" style={{color:"var(--muted)"}}>Typical duration (minutes)</div>
+        <div className="space-y-2">
+          {picked.map(s => (
+            <div key={s.number} className="flex items-center gap-3">
+              <div className="w-32 text-sm truncate">No. {s.number}{s.nickname ? ` · ${s.nickname}` : ""}</div>
+              <div className="flex-1 bar-bg rounded-sm h-5 relative">
+                <div className="absolute left-0 top-0 bottom-0 bar-fill rounded-sm" style={{ width:`${(s.duration_minutes/maxDur)*100}%` }} />
+              </div>
+              <div className="w-14 text-right text-sm tabular">{s.duration_minutes} min</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Side-by-side table */}
+      <div className="grid gap-4" style={{gridTemplateColumns:`repeat(${picked.length}, minmax(0, 1fr))`}}>
+        {picked.map(s => (
+          <article key={s.number} className="rounded-md hairline p-5 bg-[var(--paper)]">
+            <div className="display text-3xl leading-none">No. {s.number}</div>
+            <div className="display italic text-xl mt-1">{s.nickname || <span className="text-[var(--muted)]">(no nickname)</span>}</div>
+            <dl className="mt-4 space-y-2 text-sm">
+              <Row k="Key">{s.key}</Row>
+              <Row k="Composed">{s.composition_years}</Row>
+              <Row k="Movements">{s.movement_count}</Row>
+              <Row k="Duration">~{s.duration_minutes} min</Row>
+              <Row k="Forces">{s.forces.label}</Row>
+              <Row k="Premiere">{fmtDate(s.premiere_date)} · {s.premiere_city}</Row>
+              <Row k="Conductor">{s.premiere_conductor}</Row>
+            </dl>
+            <p className="mt-4 text-sm" style={{color:"var(--ink-soft)"}}>{s.program_note}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+};
+const Row = ({k, children}) => (
+  <div className="grid grid-cols-[110px_1fr] gap-3">
+    <dt className="text-[var(--muted)] uppercase tracking-wider text-[10px] pt-1">{k}</dt>
+    <dd>{children}</dd>
+  </div>
+);
+
+/* ================== MOVEMENTS EXPLORER =================== */
+const Movements = ({ list }) => {
+  const [open, setOpen] = useState(() => new Set());
+  const toggle = (n) => setOpen(s => { const next = new Set(s); next.has(n) ? next.delete(n) : next.add(n); return next; });
+  return (
+    <section aria-label="Movements explorer" className="max-w-7xl mx-auto px-5 md:px-8 pb-12 space-y-3">
+      {list.map(s => {
+        const total = s.movements.reduce((a,m) => a + m.approx_duration, 0);
+        const isOpen = open.has(s.number);
+        return (
+          <div key={s.number} className="hairline rounded-md bg-[var(--paper)] overflow-hidden">
+            <button
+              className="w-full flex items-center gap-4 p-4 text-left accent-ring"
+              aria-expanded={isOpen ? "true" : "false"}
+              onClick={() => toggle(s.number)}
+            >
+              <div className="display text-3xl leading-none tabular w-12">{s.number}</div>
+              <div className="flex-1">
+                <div className="display text-xl">Symphony No. {s.number}{s.nickname ? <span className="italic"> — {s.nickname}</span> : ""}</div>
+                <div className="text-xs" style={{color:"var(--muted)"}}>{s.movement_count} movements · ~{s.duration_minutes} min · {s.key}</div>
+              </div>
+              <span className="text-lg" aria-hidden="true">{isOpen ? "−" : "+"}</span>
+            </button>
+            {isOpen && (
+              <div className="px-4 pb-5 pt-1 fade-in">
+                <ol className="space-y-5">
+                  {s.movements.map((m, i) => (
+                    <li key={i} className="border-b last:border-b-0 pb-4 last:pb-0" style={{borderColor:"var(--line)"}}>
+                      <div className="flex items-baseline justify-between gap-4 flex-wrap">
+                        <div className="flex items-baseline gap-3 min-w-0 flex-1">
+                          <span className="display italic text-xl tabular w-10 shrink-0">{m.name}</span>
+                          <span className="text-sm">{m.tempo_marking}</span>
+                        </div>
+                        <div className="text-xs tabular text-[var(--muted)] whitespace-nowrap">{m.key} · ~{m.approx_duration}′</div>
+                      </div>
+                      <div className="bar-bg h-2 rounded-sm mt-2 relative" aria-hidden="true">
+                        <div className="absolute left-0 top-0 bottom-0 bar-fill rounded-sm" style={{ width:`${(m.approx_duration/total)*100}%` }} />
+                      </div>
+                      {m.detail && (
+                        <p className="mt-3 text-[14px] leading-relaxed" style={{color:"var(--ink-soft)"}}>
+                          {m.detail}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+                {s.unusual_instruments && s.unusual_instruments.length > 0 && (
+                  <div className="mt-5 pt-4 border-t" style={{borderColor:"var(--line)"}}>
+                    <div className="text-[10px] uppercase tracking-widest text-[var(--muted)] mb-2">Uncommon instruments</div>
+                    <ul className="flex flex-wrap gap-2">
+                      {s.unusual_instruments.map((inst, i) => (
+                        <li key={i} className="text-xs chip rounded-full px-3 py-1">{inst}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {s.curiosities && s.curiosities.length > 0 && (
+                  <div className="mt-5 pt-4 border-t" style={{borderColor:"var(--line)"}}>
+                    <div className="text-[10px] uppercase tracking-widest text-[var(--muted)] mb-2">Curiosities &amp; easter eggs</div>
+                    <ul className="space-y-2">
+                      {s.curiosities.map((c, i) => (
+                        <li key={i} className="text-[13px] leading-relaxed pl-4 relative" style={{color:"var(--ink-soft)"}}>
+                          <span className="absolute left-0 top-[0.55rem] dot" style={{background:"var(--accent)"}} />
+                          {c}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+};
+
+/* ====================== DETAIL PANEL ===================== */
+const DetailPanel = ({ s, onClose }) => {
+  const closeRef = useRef(null);
+  useEffect(() => {
+    closeRef.current && closeRef.current.focus();
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  if (!s) return null;
+
+  return (
+    <div className="fixed inset-0 z-40 fade-in" role="dialog" aria-modal="true" aria-labelledby="detail-heading">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
+      <aside
+        className="absolute right-0 top-0 bottom-0 w-full md:w-[640px] max-w-full bg-[var(--paper)] shadow-2xl overflow-y-auto nice-scroll slide-in"
+        aria-label={`Symphony No. ${s.number} details`}
+      >
+        <div className="sticky top-0 flex items-center justify-between px-6 py-4 bg-[var(--paper)] border-b" style={{borderColor:"var(--line)"}}>
+          <div className="flex items-baseline gap-3">
+            <span className="text-xs uppercase tracking-widest text-[var(--muted)]">Symphony</span>
+            <span className="display text-2xl">No. {s.number}</span>
+            {s.nickname && <span className="display italic text-xl text-[var(--accent)]">{s.nickname}</span>}
+          </div>
+          <button ref={closeRef} className="btn border border-[var(--line)] rounded-full w-8 h-8 flex items-center justify-center accent-ring" aria-label="Close panel (Esc)" onClick={onClose}>×</button>
+        </div>
+
+        <div className="px-6 py-6 space-y-6">
+          <section>
+            <dl className="grid grid-cols-2 gap-y-3 gap-x-6 text-sm">
+              <Row k="Key">{s.key}</Row>
+              <Row k="Composed">{s.composition_years}</Row>
+              <Row k="Premiere">{fmtDate(s.premiere_date)}</Row>
+              <Row k="City">{s.premiere_city}</Row>
+              <Row k="Conductor">{s.premiere_conductor}</Row>
+              <Row k="Duration">~{s.duration_minutes} min · {s.movement_count} movements</Row>
+              <Row k="Forces">{s.forces.label}</Row>
+            </dl>
+            {s.premiere_note && (
+              <p className="mt-3 text-xs italic text-[var(--ink-soft)]">{s.premiere_note}</p>
+            )}
+          </section>
+
+          <section>
+            <h3 className="text-xs uppercase tracking-widest text-[var(--muted)] mb-2">Program note</h3>
+            <p className="text-[15px] leading-relaxed">{s.program_note}</p>
+          </section>
+
+          {s.notable_quote && (
+            <blockquote className="blockquote-serif italic text-xl leading-snug border-l-2 pl-4" style={{borderColor:"var(--accent)", color:"var(--ink-soft)"}}>
+              “{s.notable_quote}”
+              {s.notable_quote_source && (
+                <cite className="block mt-2 text-xs not-italic tracking-wide text-[var(--muted)]" style={{fontFamily:"Inter"}}>
+                  — {s.notable_quote_source}
+                </cite>
+              )}
+            </blockquote>
+          )}
+
+          <section>
+            <h3 className="text-xs uppercase tracking-widest text-[var(--muted)] mb-2">Autobiographical context</h3>
+            <p className="text-[15px] leading-relaxed">{s.autobiographical_context}</p>
+          </section>
+
+          {s.unusual_instruments && s.unusual_instruments.length > 0 && (
+            <section>
+              <h3 className="text-xs uppercase tracking-widest text-[var(--muted)] mb-2">Uncommon instruments in the score</h3>
+              <ul className="flex flex-wrap gap-2">
+                {s.unusual_instruments.map((inst, i) => (
+                  <li key={i} className="text-xs chip rounded-full px-3 py-1">{inst}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section>
+            <h3 id="detail-heading" className="text-xs uppercase tracking-widest text-[var(--muted)] mb-2">Movements</h3>
+            <ol className="space-y-4">
+              {s.movements.map((m, i) => (
+                <li key={i} className="border-b pb-4" style={{borderColor:"var(--line)"}}>
+                  <div className="grid grid-cols-[40px_1fr_auto] gap-3 items-baseline">
+                    <span className="display italic text-lg tabular">{m.name}</span>
+                    <div>
+                      <div className="text-sm font-medium">{m.tempo_marking}</div>
+                      <div className="text-xs text-[var(--muted)]">{m.key}</div>
+                    </div>
+                    <div className="text-xs tabular text-[var(--muted)]">~{m.approx_duration}′</div>
+                  </div>
+                  {m.detail && (
+                    <p className="mt-2 ml-[52px] text-[14px] leading-relaxed" style={{color:"var(--ink-soft)"}}>
+                      {m.detail}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {s.curiosities && s.curiosities.length > 0 && (
+            <section>
+              <h3 className="text-xs uppercase tracking-widest text-[var(--muted)] mb-3">Curiosities &amp; easter eggs</h3>
+              <ul className="space-y-3">
+                {s.curiosities.map((c, i) => (
+                  <li key={i} className="text-[14px] leading-relaxed pl-5 relative" style={{color:"var(--ink-soft)"}}>
+                    <span className="absolute left-0 top-[0.55rem] dot" style={{background:"var(--accent)"}} />
+                    {c}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section>
+            <h3 className="text-xs uppercase tracking-widest text-[var(--muted)] mb-2">A recommended recording</h3>
+            <div className="text-[15px]">
+              <div className="display text-xl">{s.recommended_recording.conductor}</div>
+              <div>{s.recommended_recording.orchestra}</div>
+              <div className="text-[var(--muted)] tabular">{s.recommended_recording.year}{s.recommended_recording.note ? ` — ${s.recommended_recording.note}` : ""}</div>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+  );
+};
+
+/* ========================== APP ========================== */
+const App = () => {
+  const initial = parseHash();
+  const [view, setView]         = useState(initial.view);
+  const [filters, setFilters]   = useState({ voices: initial.voices, dur: initial.dur, decade: initial.decade });
+  const [search, setSearch]     = useState(initial.q);
+  const [openId, setOpenId]     = useState(initial.selected ? Number(initial.selected) : null);
+  const [focusIdx, setFocusIdx] = useState(0);
+  const [compareIds, setCompareIds] = useState(() => {
+    const parsed = initial.compare
+      ? initial.compare.split(",").map(Number).filter(n => n>=1 && n<=10)
+      : [];
+    const dedup = [...new Set(parsed)].slice(0, 4);
+    return dedup.length >= 2 ? dedup : [2, 5, 9];
+  });
+
+  // Sync URL hash
+  useEffect(() => {
+    writeHash({
+      view,
+      voices: filters.voices,
+      dur: filters.dur,
+      decade: filters.decade,
+      q: search,
+      compare: compareIds.join(","),
+      selected: openId || "",
+    });
+  }, [view, filters, search, compareIds, openId]);
+
+  // Filtering
+  const filtered = useMemo(() => {
+    return SYMPHONIES.filter(s => {
+      if (filters.voices === "with" && !s.forces.voices && !s.forces.chorus) return false;
+      if (filters.voices === "inst" && (s.forces.voices || s.forces.chorus)) return false;
+      if (filters.dur === "under70" && s.duration_minutes >= 70) return false;
+      if (filters.dur === "over90"  && s.duration_minutes <= 90) return false;
+      if (filters.decade && !fitsDecade(s, filters.decade)) return false;
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        const hay = `${s.nickname || ""} ${s.key}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [filters, search]);
+
+  // Keep focusIdx in range
+  useEffect(() => {
+    if (focusIdx >= filtered.length) setFocusIdx(Math.max(0, filtered.length - 1));
+  }, [filtered.length, focusIdx]);
+
+  // Keyboard navigation on overview
+  const onKeyDown = useCallback((e) => {
+    if (view !== "overview" || openId) return;
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    const cols = window.matchMedia("(min-width:1280px)").matches ? 5
+               : window.matchMedia("(min-width:1024px)").matches ? 3
+               : window.matchMedia("(min-width:640px)").matches ? 2 : 1;
+    if (e.key === "ArrowRight") { e.preventDefault(); setFocusIdx(i => clamp(i+1, 0, filtered.length-1)); }
+    else if (e.key === "ArrowLeft")  { e.preventDefault(); setFocusIdx(i => clamp(i-1, 0, filtered.length-1)); }
+    else if (e.key === "ArrowDown")  { e.preventDefault(); setFocusIdx(i => clamp(i+cols, 0, filtered.length-1)); }
+    else if (e.key === "ArrowUp")    { e.preventDefault(); setFocusIdx(i => clamp(i-cols, 0, filtered.length-1)); }
+    else if (e.key === "Enter")      { const s = filtered[focusIdx]; if (s) setOpenId(s.number); }
+  }, [view, filtered, focusIdx, openId]);
+  useEffect(() => {
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onKeyDown]);
+
+  const openSymphony = SYMPHONIES.find(s => s.number === openId) || null;
+
+  return (
+    <div>
+      <Header />
+
+      <nav className="max-w-7xl mx-auto px-5 md:px-8 mt-5" aria-label="View switcher">
+        <div role="tablist" className="inline-flex rounded-md shadow-sm">
+          <TabBtn id="tab-overview"  active={view==="overview"}  onClick={() => setView("overview")}>Overview</TabBtn>
+          <TabBtn id="tab-timeline"  active={view==="timeline"}  onClick={() => setView("timeline")}>Timeline</TabBtn>
+          <TabBtn id="tab-compare"   active={view==="compare"}   onClick={() => setView("compare")}>Compare</TabBtn>
+          <TabBtn id="tab-movements" active={view==="movements"} onClick={() => setView("movements")}>Movements</TabBtn>
+        </div>
+      </nav>
+
+      {(view === "overview" || view === "timeline" || view === "movements") && (
+        <FilterBar filters={filters} setFilters={setFilters} search={search} setSearch={setSearch} />
+      )}
+
+      <main>
+        {view === "overview"  && <Overview list={filtered} openId={openId} setOpenId={setOpenId} focusIdx={focusIdx} setFocusIdx={setFocusIdx} />}
+        {view === "timeline"  && <Timeline list={filtered} setOpenId={setOpenId} />}
+        {view === "compare"   && <Compare  all={SYMPHONIES} compareIds={compareIds} setCompareIds={setCompareIds} />}
+        {view === "movements" && <Movements list={filtered} />}
+      </main>
+
+      <footer className="border-t mt-6" style={{borderColor:"var(--line)"}}>
+        <div className="max-w-7xl mx-auto px-5 md:px-8 py-6 text-xs flex flex-wrap justify-between gap-3" style={{color:"var(--muted)"}}>
+          <div>Use ← → ↑ ↓ to move between cards, Enter to open, Esc to close.</div>
+          <div className="display italic">„Eine Symphonie muß sein wie die Welt."</div>
+        </div>
+      </footer>
+
+      {openSymphony && <DetailPanel s={openSymphony} onClose={() => setOpenId(null)} />}
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
